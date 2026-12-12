@@ -1,22 +1,33 @@
-const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
+const { UserRecord } = require("./records");
 
-const userSchema = new mongoose.Schema(
-  {
-    name: { type: String, required: true, trim: true, maxlength: 80 },
-    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    password: { type: String, required: true, minlength: 6, select: false },
-    role: { type: String, enum: ["user", "admin"], default: "user" },
-  },
-  { timestamps: true }
-);
-
-userSchema.pre("save", async function hashPassword(next) {
-  if (!this.isModified("password")) return next();
-  this.password = await bcrypt.hash(this.password, 12);
-  next();
+const mapUser = (record) => record && ({
+  _id: record._id.toString(),
+  name: record.name,
+  email: record.email,
+  ...(record.passwordHash ? { password: record.passwordHash } : {}),
+  role: record.role,
+  createdAt: record.createdAt,
+  updatedAt: record.updatedAt,
 });
-userSchema.methods.comparePassword = function comparePassword(password) {
-  return bcrypt.compare(password, this.password);
+
+exports.findByEmail = async (email, { includePassword = false } = {}) => {
+  let query = UserRecord.findOne({ email: email.toLowerCase().trim() });
+  if (includePassword) query = query.select("+passwordHash");
+  return mapUser(await query.lean());
 };
-module.exports = mongoose.model("User", userSchema);
+
+exports.findById = async (id) => mapUser(await UserRecord.findById(id).lean());
+
+exports.create = async ({ name, email, password, role = "user" }) => {
+  const passwordHash = await bcrypt.hash(password, 12);
+  const record = await UserRecord.create({
+    name,
+    email: email.toLowerCase().trim(),
+    passwordHash,
+    role,
+  });
+  return mapUser(record);
+};
+
+exports.verifyPassword = (user, password) => bcrypt.compare(password, user.password);

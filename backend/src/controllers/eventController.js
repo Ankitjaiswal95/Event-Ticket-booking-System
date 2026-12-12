@@ -1,6 +1,6 @@
-const mongoose = require("mongoose");
 const Event = require("../models/Event");
 const AppError = require("../utils/appError");
+const { isValidId } = require("../utils/ids");
 
 const validateEvent = (body) => {
   if (!body.eventCode || !body.name || !body.venue || !body.category || !body.date || !body.description)
@@ -16,7 +16,7 @@ exports.createEvent = async (req, res, next) => {
   try {
     validateEvent(req.body);
     const eventCode = req.body.eventCode.toUpperCase().trim();
-    if (await Event.findOne({ eventCode })) throw new AppError("Duplicate event code", 409);
+    if (await Event.findByCode(eventCode)) throw new AppError("Duplicate event code", 409);
     const event = await Event.create({
       ...req.body,
       eventCode,
@@ -31,7 +31,7 @@ exports.createEvent = async (req, res, next) => {
 
 exports.getEvents = async (req, res, next) => {
   try {
-    res.json(await Event.find({ date: { $gte: new Date() } }).sort({ date: 1 }));
+    res.json(await Event.findUpcoming());
   } catch (error) {
     next(error);
   }
@@ -39,7 +39,7 @@ exports.getEvents = async (req, res, next) => {
 
 exports.getEvent = async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) throw new AppError("Event not found", 404);
+    if (!isValidId(req.params.id)) throw new AppError("Event not found", 404);
     const event = await Event.findById(req.params.id);
     if (!event) throw new AppError("Event not found", 404);
     res.json(event);
@@ -50,20 +50,7 @@ exports.getEvent = async (req, res, next) => {
 
 exports.searchEvents = async (req, res, next) => {
   try {
-    const filter = { date: { $gte: new Date() } };
-    if (req.query.name) filter.name = { $regex: req.query.name, $options: "i" };
-    if (req.query.venue) filter.venue = { $regex: req.query.venue, $options: "i" };
-    if (req.query.category) filter.category = { $regex: `^${req.query.category}$`, $options: "i" };
-    if (req.query.from || req.query.to) {
-      filter.date = { $gte: req.query.from ? new Date(req.query.from) : new Date() };
-      if (req.query.to) filter.date.$lte = new Date(req.query.to);
-    }
-    if (req.query.minPrice || req.query.maxPrice) {
-      filter.ticketPrice = {};
-      if (req.query.minPrice) filter.ticketPrice.$gte = Number(req.query.minPrice);
-      if (req.query.maxPrice) filter.ticketPrice.$lte = Number(req.query.maxPrice);
-    }
-    res.json(await Event.find(filter).sort({ date: 1 }));
+    res.json(await Event.search(req.query));
   } catch (error) {
     next(error);
   }
@@ -71,12 +58,12 @@ exports.searchEvents = async (req, res, next) => {
 
 exports.updateEvent = async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) throw new AppError("Event not found", 404);
+    if (!isValidId(req.params.id)) throw new AppError("Event not found", 404);
     const updates = { ...req.body };
     if (updates.eventCode) updates.eventCode = updates.eventCode.toUpperCase().trim();
     if (updates.ticketPrice !== undefined) updates.ticketPrice = Number(updates.ticketPrice);
     if (updates.availableSeats !== undefined) updates.availableSeats = Number(updates.availableSeats);
-    const event = await Event.findByIdAndUpdate(req.params.id, updates, { new: true, runValidators: true });
+    const event = await Event.update(req.params.id, updates);
     if (!event) throw new AppError("Event not found", 404);
     res.json(event);
   } catch (error) {
@@ -86,8 +73,8 @@ exports.updateEvent = async (req, res, next) => {
 
 exports.deleteEvent = async (req, res, next) => {
   try {
-    if (!mongoose.isValidObjectId(req.params.id)) throw new AppError("Event not found", 404);
-    const event = await Event.findByIdAndDelete(req.params.id);
+    if (!isValidId(req.params.id)) throw new AppError("Event not found", 404);
+    const event = await Event.delete(req.params.id);
     if (!event) throw new AppError("Event not found", 404);
     res.status(204).send();
   } catch (error) {
@@ -98,12 +85,10 @@ exports.deleteEvent = async (req, res, next) => {
 exports.addSeats = async (req, res, next) => {
   try {
     const seats = Number(req.body.seats);
-    if (!Number.isInteger(seats) || seats < 1) throw new AppError("Seats must be a whole number of at least 1");
-    if (!mongoose.isValidObjectId(req.params.id)) throw new AppError("Event not found", 404);
-    const event = await Event.findByIdAndUpdate(req.params.id, { $inc: { availableSeats: seats } }, {
-      new: true,
-      runValidators: true,
-    });
+    if (!Number.isInteger(seats) || seats < 1)
+      throw new AppError("Seats must be a whole number of at least 1");
+    if (!isValidId(req.params.id)) throw new AppError("Event not found", 404);
+    const event = await Event.addSeats(req.params.id, seats);
     if (!event) throw new AppError("Event not found", 404);
     res.json(event);
   } catch (error) {

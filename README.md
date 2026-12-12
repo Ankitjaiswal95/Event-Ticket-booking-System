@@ -1,6 +1,6 @@
 # Evently - Event Ticket Booking System
 
-A production-oriented MERN event ticket booking platform with JWT authentication, role-based authorization, event discovery, atomic ticket booking, cancellation, and an administration dashboard.
+A production-oriented React and Express event ticket booking platform backed by MongoDB, with JWT authentication, role-based authorization, event discovery, atomic ticket booking, cancellation, and an administration dashboard.
 
 ## Features
 
@@ -19,7 +19,7 @@ A production-oriented MERN event ticket booking platform with JWT authentication
 ## Technology Stack
 
 **Frontend:** React, React Router, Axios, Context API, Tailwind CSS, Vite  
-**Backend:** Node.js, Express.js, MongoDB, Mongoose, JWT, bcrypt.js  
+**Backend:** Node.js, Express.js, MongoDB, Mongoose, JWT, bcrypt.js
 **Testing:** Jest, Supertest, Vitest, React Testing Library
 
 ## Project Structure
@@ -55,7 +55,7 @@ A production-oriented MERN event ticket booking platform with JWT authentication
 
 - Node.js 20 or newer
 - npm
-- MongoDB local instance or MongoDB Atlas
+- A MongoDB Atlas cluster (or a MongoDB replica set)
 
 ## Installation
 
@@ -75,11 +75,15 @@ Copy-Item .env.example .env
 
 ```env
 PORT=5000
-MONGO_URI=mongodb://127.0.0.1:27017/event_ticket_booking
+MONGO_URI=mongodb+srv://<username>:<password>@<cluster-url>/<database-name>?retryWrites=true&w=majority
 JWT_SECRET=replace-with-a-long-random-secret
 JWT_EXPIRES_IN=7d
 CORS_ORIGIN=http://localhost:5173
 ```
+
+Set `MONGO_URI` to the connection string for your MongoDB database. For Atlas, get it from **Connect → Drivers** and replace the username, password, and database name. Add your current IP address to the Atlas project's **Network Access** allowlist. Keep the URI private and only in the backend `.env`.
+
+The application creates its collections and indexes through Mongoose. Booking and cancellation use MongoDB transactions, so use Atlas or a local replica set; a standalone local MongoDB server does not support these operations. The existing Supabase data is not transferred automatically.
 
 ### Frontend `.env`
 
@@ -87,11 +91,11 @@ CORS_ORIGIN=http://localhost:5173
 VITE_API_URL=http://localhost:5000/api
 ```
 
-Use an Atlas connection string for hosted MongoDB and a long random value for `JWT_SECRET`.
+Use a long, unique random value for `JWT_SECRET`.
 
 ## Running the Application
 
-Start MongoDB, then run:
+Start the backend after configuring MongoDB:
 
 ```powershell
 cd C:\Event-Ticket-booking-System\backend
@@ -167,7 +171,7 @@ npm test
 npm run build
 ```
 
-The backend suite uses an isolated MongoDB replica-set memory server and covers registration, login, JWTs, admin authorization, duplicate event codes, search, booking, quantities, insufficient seats, past events, cancellation, ownership, and double cancellation.
+MongoDB transactions keep seat allocation, booking creation, cancellation, and seat restoration atomic.
 
 ## Screenshots
 
@@ -186,7 +190,7 @@ Add screenshots in `docs/screenshots/` after running the application. Suggested 
 3. Set `VITE_API_URL` to the production API URL.
 4. Deploy the backend to Node hosting.
 5. Set backend environment variables securely.
-6. Use MongoDB Atlas or another production MongoDB deployment.
+6. Configure `MONGO_URI` and `JWT_SECRET` in the backend hosting environment.
 7. Configure CORS to the exact frontend origin.
 
 ## My AI Usage
